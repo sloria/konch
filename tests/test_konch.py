@@ -247,6 +247,40 @@ def test_init_with_filename(env):
     assert "myconfig" in res.files_created
 
 
+def test_init_with_path_outside_cwd(env, tmp_path):
+    target = tmp_path / "elsewhere" / ".konchrc"
+    target.parent.mkdir()
+
+    res = env.run("konch", "init", str(target))
+
+    assert res.returncode == 0
+    assert target.exists()
+    assert "Traceback" not in res.stderr
+    assert f"konch -f {target}" in strip_ansi(res.stdout)
+
+
+def test_init_with_missing_directory(env, tmp_path):
+    target = tmp_path / "nodir" / ".konchrc"
+
+    res = env.run("konch", "init", str(target), expect_error=True)
+
+    assert res.returncode == 1
+    assert "does not exist" in res.stderr
+    assert "Traceback" not in res.stderr
+    assert not target.exists()
+
+
+def test_init_with_parent_that_is_a_file(env):
+    env.writefile("notadir", content=b"")
+
+    res = env.run("konch", "init", "notadir/.konchrc", expect_error=True)
+
+    assert res.returncode == 1
+    assert "is not a directory" in res.stderr
+    assert "does not exist" not in res.stderr
+    assert "Traceback" not in res.stderr
+
+
 def test_konch_init_when_config_file_exists(env):
     env.run("konch", "init")
     res = env.run("konch", "init", expect_error=True)
@@ -274,6 +308,17 @@ def test_edit_file_not_found(env, request):
     assert res.returncode == 1
     assert "ERROR" in res.stderr
     assert "konch init" in res.stderr
+
+
+def test_edit_file_not_found_outside_cwd(env, tmp_path):
+    target = tmp_path / "elsewhere" / ".konchrc"
+
+    res = env.run("konch", "edit", str(target), expect_error=True)
+
+    assert res.returncode == 1
+    assert "does not exist" in res.stderr
+    assert "konch init" in res.stderr
+    assert "Traceback" not in res.stderr
 
 
 @pytest.mark.skipif(HAS_PTPYTHON, reason="test incompatible with ptpython")
@@ -308,6 +353,18 @@ def test_allow_specified_file(env, request):
     env.run("konch", "allow", "mykonchrc")
     res = env.run("konch", "-f", "mykonchrc", expect_error=False)
     assert res.returncode == 0
+
+
+def test_allow_file_outside_cwd(env, tmp_path):
+    target = tmp_path / "elsewhere" / ".konchrc"
+    target.parent.mkdir()
+    target.write_text("import konch\n")
+
+    res = env.run("konch", "allow", str(target))
+
+    assert res.returncode == 0
+    assert "Traceback" not in res.stderr
+    assert f"konch -f {target}" in strip_ansi(res.stdout)
 
 
 @pytest.mark.skipif(HAS_PTPYTHON, reason="test incompatible with ptpython")
