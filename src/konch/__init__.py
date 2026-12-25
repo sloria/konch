@@ -307,7 +307,12 @@ def context_list2dict(context_list: typing.Iterable[typing.Any]) -> Context:
 
 
 def _relpath(p: Path) -> Path:
-    return p.resolve().relative_to(Path.cwd())
+    try:
+        return p.resolve().relative_to(Path.cwd())
+    except ValueError:
+        # The file is not inside the current directory, so it cannot be
+        # expressed relative to it. Show the absolute path instead.
+        return p.resolve()
 
 
 class Shell:
@@ -1126,6 +1131,11 @@ def teardown():
 
 def init_config(config_file: Path) -> typing.NoReturn:
     if not config_file.exists():
+        parent = Path(config_file).parent
+        if not parent.is_dir():
+            problem = "is not a directory" if parent.exists() else "does not exist"
+            print_error(f'"{parent}" {problem}.')
+            sys.exit(1)
         print(f'Writing to "{config_file.resolve()}"...')
         print(SEPARATOR)
         print(INIT_TEMPLATE, end="")
